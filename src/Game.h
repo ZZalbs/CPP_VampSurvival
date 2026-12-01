@@ -15,6 +15,7 @@ public:
                 const Vector2 mouse = GetMousePosition();
                 for (const auto& option : UpgradeOptions) {
                     if (!CheckCollisionPointRec(mouse, option.bounds)) continue;
+                    if (!world_.TryUpgradeWeapon(option.type)) continue;
                     state_ = GameState::Playing;
                     CheckLevelUp();
                     break;
@@ -55,10 +56,13 @@ public:
                 DrawText("Choose an option", 455, 212, 26, LIGHTGRAY);
                 const Vector2 mouse = GetMousePosition();
                 for (const auto& option : UpgradeOptions) {
-                    const bool hovered = CheckCollisionPointRec(mouse, option.bounds);
+                    const bool available = world_.CanUpgradeWeapon(option.type);
+                    const bool hovered = available && CheckCollisionPointRec(mouse, option.bounds);
                     DrawRectangleRec(option.bounds, hovered ? DARKBLUE : DARKGRAY);
-                    DrawText(option.label, static_cast<int>(option.bounds.x) + 16,
-                             static_cast<int>(option.bounds.y) + 14, 24, WHITE);
+                    DrawText(TextFormat("%s Lv %d%s", option.label, world_.GetWeaponLevel(option.type),
+                                        available ? " (+1)" : " (MAX)"),
+                             static_cast<int>(option.bounds.x) + 16,
+                             static_cast<int>(option.bounds.y) + 14, 24, available ? WHITE : GRAY);
                 }
             }
             else if (state_ == GameState::GameOver) {
@@ -75,18 +79,23 @@ private:
     {
         Rectangle bounds;
         const char* label;
+        WeaponType type;
     };
     static constexpr UpgradeOption UpgradeOptions[] = {
-        {{420, 260, 440, 52}, "Option 1 (no effect)"},
-        {{420, 324, 440, 52}, "Option 2 (no effect)"},
-        {{420, 388, 440, 52}, "Option 3 (no effect)"}
+        {{420, 260, 440, 52}, "Bullet Upgrade", WeaponType::Straight},
+        {{420, 324, 440, 52}, "Circular explosion Upgrade", WeaponType::Circular}
     };
 
     void CheckLevelUp() {
-        if (world_.GetExperience() < nextLevelXp_) return;
-        ++level_;
-        nextLevelXp_ += 5;
-        state_ = GameState::LevelUp;
+        while (world_.GetExperience() >= nextLevelXp_) {
+            ++level_;
+            nextLevelXp_ += 5;
+            if (world_.CanUpgradeWeapon(WeaponType::Straight) ||
+                world_.CanUpgradeWeapon(WeaponType::Circular)) {
+                state_ = GameState::LevelUp;
+                return;
+            }
+        }
     }
 
     void StartRun() {

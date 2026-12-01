@@ -40,6 +40,19 @@ public:
         enemies_.ReleaseIf([](const Enemy& enemy) { return enemy.IsDead(); });
     }
 
+    bool TryUpgradeWeapon(WeaponType type) {
+        return weapons_.at(static_cast<std::size_t>(type))->TryLevelUp();
+    }
+
+    int GetWeaponLevel(WeaponType type) const {
+        return weapons_.at(static_cast<std::size_t>(type))->GetLevel();
+    }
+
+    bool CanUpgradeWeapon(WeaponType type) const {
+        const auto& weapon=weapons_.at(static_cast<std::size_t>(type));
+        return weapon->GetLevel()<weapon->GetMaxLevel();
+    }
+
     int GetHp() const {
         return player_.GetHp();
     }
