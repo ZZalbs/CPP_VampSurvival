@@ -137,4 +137,7 @@ private:
     Vector2 previous_,position_;
     int hp_=30;
 };
-struct ExperienceOrb { Vector2 position; int value=1; };
+struct ExperienceOrb { 
+    Vector2 position; 
+    int value=1; 
+};
