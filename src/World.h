@@ -10,6 +10,12 @@
 #include <cstddef>
 struct HitResult { std::size_t enemyIndex; float fraction; };
 
+struct ExplosionEffect {
+    Vector2 position;
+    float radius;
+    float remaining=0.2f;
+};
+
 class World : private WeaponContext {
 public:
 
@@ -18,10 +24,13 @@ public:
         for(auto& weapon:weapons_) weapon->Reset();
         enemies_.Clear(); projectiles_.Clear(); orbs_.clear();
         orbs_.reserve(500);
+        explosions_.clear();
+        explosions_.reserve(300);
     }
 
     void Update(float dt,Vector2 input,bool debugDamage,bool debugSpawn,bool debugKill) {
         if(dt<=0) return;
+        UpdateExplosionEffects(dt);
         player_.UpdateTimers(dt); player_.Move(input,dt);
         if(spawn_.Tick(dt)) SpawnEnemy();
         if(debugSpawn) SpawnEnemy();
@@ -31,11 +40,11 @@ public:
         RemoveSpentProjectiles();
         for(auto& weapon:weapons_) weapon->Update(dt,player_,*this);
         CollectExperience();
-        int damage=debugDamage ? 25 : 0;
+        int damage=std::max(debugDamage ? 25 : 0,ResolveExplosions());
         for(const auto& slot:enemies_.Slots())
             if(slot && !slot->IsDead() && Overlap(player_.GetPosition(),player_.GetRadius(),
                                          slot->GetPosition(),slot->GetRadius()))
-                damage=std::max(damage,10);
+                damage=std::max(damage,slot->GetContactDamage());
         player_.TryTakeDamage(damage);
         enemies_.ReleaseIf([](const Enemy& enemy) { return enemy.IsDead(); });
     }
@@ -82,6 +91,11 @@ public:
     void Draw() const {
         for(const auto& o:orbs_) DrawRectangle(static_cast<int>(o.position.x)-4,static_cast<int>(o.position.y)-4,8,8,GREEN);
         for(const auto& weapon:weapons_) weapon->Draw();
+        for(const auto& slot:enemies_.Slots()) if(slot) slot->DrawWarning();
+        for(const auto& effect:explosions_) {
+            DrawCircleV(effect.position,effect.radius,Fade(ORANGE,0.65f*effect.remaining/0.2f));
+            DrawCircleLinesV(effect.position,effect.radius,Fade(YELLOW,effect.remaining/0.2f));
+        }
         for(const auto& slot:enemies_.Slots()) if(slot) slot->Draw();
         for(const auto& slot:projectiles_.Slots()) if(slot) slot->Draw();
         player_.Draw();
@@ -89,8 +103,27 @@ public:
 
 private:
 
+    void UpdateExplosionEffects(float dt) {
+        for(auto& effect:explosions_) effect.remaining-=dt;
+        explosions_.erase(std::remove_if(explosions_.begin(),explosions_.end(),
+            [](const ExplosionEffect& effect) { return effect.remaining<=0; }),explosions_.end());
+    }
+
+    int ResolveExplosions() {
+        int damage=0;
+        enemies_.ForEach([this,&damage](Enemy& enemy) {
+            const auto explosion=enemy.ConsumeExplosion();
+            if(!explosion) return;
+            explosions_.push_back({explosion->position,explosion->radius});
+            if(Overlap(explosion->position,explosion->radius,player_.GetPosition(),player_.GetRadius())) {
+                damage=std::max(damage,explosion->damage);
+            }
+        });
+        return damage;
+    }
+
     void SpawnEnemy() {
-        if(enemies_.Size()<300) enemies_.TryCreate(spawn_.NextPosition());
+        if(enemies_.Size()<300) enemies_.TryCreate(spawn_.NextPosition(),spawn_.NextType());
     }
 
     const ObjectPool<Enemy,300>& Enemies() const override {
@@ -160,4 +193,5 @@ private:
     ObjectPool<Enemy,300> enemies_;
     ObjectPool<Projectile,256> projectiles_;
     std::vector<ExperienceOrb> orbs_;
+    std::vector<ExplosionEffect> explosions_;
 };

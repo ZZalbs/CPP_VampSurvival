@@ -1,5 +1,6 @@
 #pragma once
 #include "Projectile.h"
+#include "Enemy.h"
 #include <cstddef>
 #include "ObjectPool.h"
 

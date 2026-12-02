@@ -92,51 +92,6 @@ private:
     int experience_=0;
     float invincible_=0;
 };
-enum class DamageResult { Ignored, Hit, Killed };
-class Enemy {
-public:
-    explicit Enemy(Vector2 p): previous_(p),position_(p) {}
-    void Update(Vector2 target,float dt) {
-        previous_=position_;
-        if(IsDead()) return;
-        Vector2 delta=Sub(target,position_);
-        float distance=std::sqrt(LengthSquared(delta));
-        if(distance>0) position_=Add(position_,Scale(delta,std::min(70*dt,distance)/distance));
-    }
-
-    DamageResult ApplyDamage(int damage) {
-        if(IsDead() || damage<=0) return DamageResult::Ignored;
-        hp_=std::max(0,hp_-damage);
-        return IsDead() ? DamageResult::Killed : DamageResult::Hit;
-    }
-
-    void DebugKill() {
-        hp_=0;
-    }
-
-    bool IsDead() const {
-        return hp_==0;
-    }
-
-    Vector2 GetPosition() const {
-        return position_;
-    }
-
-    Vector2 GetPreviousPosition() const {
-        return previous_;
-    }
-
-    float GetRadius() const {
-        return 12;
-    }
-
-    void Draw() const {
-        DrawCircleV(position_,12,RED);
-    }
-private:
-    Vector2 previous_,position_;
-    int hp_=30;
-};
 struct ExperienceOrb { 
     Vector2 position; 
     int value=1; 

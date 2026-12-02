@@ -1,5 +1,5 @@
 #pragma once
-#include "raylib.h"
+#include "Enemy.h"
 #include <random>
 class SpawnSystem {
 public:
@@ -11,6 +11,11 @@ public:
         elapsed_ += dt;
         if (elapsed_ < 1) return false;
         elapsed_ -= 1; return true;
+    }
+
+    EnemyType NextType() {
+        std::bernoulli_distribution bomber(0.25);
+        return bomber(random_) ? EnemyType::Bomber : EnemyType::Normal;
     }
 
     Vector2 NextPosition() {
